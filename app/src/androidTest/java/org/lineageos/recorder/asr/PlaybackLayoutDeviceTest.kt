@@ -46,17 +46,15 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
  * Device checks for the playback screen. NOT RUN until the emulator workflow runs them.
  *
- * Alignment is checked against the slider's own thumb, not against the overlay or the view width.
- * The thumb centre is measured in a screenshot with the overlay hidden, at value 0 and at the end
- * of the slider. Each band edge is then measured in two screenshots, with the overlay hidden and
- * shown, at the same position, and must be within [TOLERANCE_PX] of the thumb-based position.
- * The same checks run in left-to-right and right-to-left layouts.
+ * Alignment is checked against the slider's own geometry: the thumb centre for each value is
+ * computed from trackSidePadding and trackWidth, not from screenshot pixels. Each band edge is
+ * measured in two screenshots, with the overlay hidden and shown, at the same position, and must be
+ * within [TOLERANCE_PX] of that position. The same checks run in left-to-right and right-to-left layouts.
  */
 @RunWith(AndroidJUnit4::class)
 class PlaybackLayoutDeviceTest {
@@ -122,7 +120,7 @@ class PlaybackLayoutDeviceTest {
             GeneralSwipeAction(Swipe.SLOW, start, end, Press.FINGER),
         )
         instrumentation.waitForIdleSync()
-        waitUntil(scenario) { abs(PlaybackSession.positionMs() - target) < DRAG_TOLERANCE_MS }
+        waitForSeek(scenario, target, DRAG_TOLERANCE_MS)
     }
 
     @Test
@@ -388,11 +386,11 @@ class PlaybackLayoutDeviceTest {
 
         // Inside the band 1800..3000 ms: the band must not take the tap
         tapAt(thumbs.xOf(2_400L, duration))
-        waitUntil(scenario) { abs(PlaybackSession.positionMs() - 2_400L) < TAP_TOLERANCE_MS }
+        waitForSeek(scenario, 2_400L, TAP_TOLERANCE_MS)
 
         // Outside every band: a tap on the bare track
         tapAt(thumbs.xOf(4_800L, duration))
-        waitUntil(scenario) { abs(PlaybackSession.positionMs() - 4_800L) < TAP_TOLERANCE_MS }
+        waitForSeek(scenario, 4_800L, TAP_TOLERANCE_MS)
     }
 
     // ---- measurement ----------------------------------------------------------------------------
@@ -403,33 +401,44 @@ class PlaybackLayoutDeviceTest {
         fun xOf(ms: Long, duration: Long): Double = startX + (ms.toDouble() / duration) * (endX - startX)
     }
 
+    /**
+     * The thumb centre is where the slider puts each value: its track starts at trackSidePadding
+     * and is trackWidth wide, mirrored in a right-to-left layout. Read from the slider itself, so
+     * no screenshot pixels are needed and the result does not depend on the emulator's rendering.
+     */
     private fun measureThumbs(scenario: ActivityScenario<PlaybackActivity>, duration: Long): Thumbs {
-        setBandVisibility(scenario, View.INVISIBLE)
-        try {
-            val slider = sliderRect(scenario)
-            setSliderValue(scenario, 0f)
-            val atStart = thumbCentreX(screenshot(), slider)
-            setSliderValue(scenario, duration.toFloat())
-            val atEnd = thumbCentreX(screenshot(), slider)
-            assertTrue("thumb did not move: $atStart..$atEnd", abs(atEnd - atStart) > slider.width() / 2)
-            return Thumbs(atStart, atEnd)
-        } finally {
-            setBandVisibility(scenario, View.VISIBLE)
-            setSliderValue(scenario, 0f)
-            instrumentation.waitForIdleSync()
+        var result: Thumbs? = null
+        scenario.onActivity { activity ->
+            val slider = activity.findViewById<Slider>(R.id.progressSlider)
+            assertTrue("slider track has no width", slider.trackWidth > 0)
+            val location = IntArray(2)
+            slider.getLocationOnScreen(location)
+            val rtl = slider.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            fun xAt(fraction: Float): Double {
+                val f = if (rtl) 1f - fraction else fraction
+                return location[0] + slider.trackSidePadding + f.toDouble() * slider.trackWidth
+            }
+            result = Thumbs(xAt(0f), xAt(1f))
         }
+        return result!!
     }
 
-    /**
-     * Centre of the thumb. The row used is above the track, so only the thumb is on it, and the thumb
-     * is symmetric around its centre.
-     */
-    private fun thumbCentreX(bitmap: Bitmap, slider: Rect): Double {
-        val row = slider.top + slider.height() / 2 - (5 * density).roundToInt()
-        val background = bitmap.getPixel(slider.left + 1, row)
-        val xs = (slider.left until slider.right).filter { differs(bitmap.getPixel(it, row), background, CHANGED_THRESHOLD) }
-        assertTrue("no thumb found on row $row", xs.size >= 4)
-        return (xs.minOrNull()!! + xs.maxOrNull()!!) / 2.0
+    /** Waits for a seek to [target]. On timeout the message has the slider value and the position. */
+    private fun waitForSeek(scenario: ActivityScenario<PlaybackActivity>, target: Long, tolerance: Long) {
+        val deadline = System.currentTimeMillis() + SEEK_TIMEOUT_MS
+        var position = -1L
+        var sliderValue = Float.NaN
+        while (true) {
+            scenario.onActivity {
+                position = PlaybackSession.positionMs()
+                sliderValue = it.findViewById<Slider>(R.id.progressSlider).value
+            }
+            if (abs(position - target) < tolerance) return
+            if (System.currentTimeMillis() >= deadline) {
+                throw AssertionError("seek to $target not reached: position=$position slider=$sliderValue")
+            }
+            Thread.sleep(100L)
+        }
     }
 
     /** Contiguous runs of pixels changed between [with] and [without] on [row] inside the slider. */
@@ -594,6 +603,7 @@ class PlaybackLayoutDeviceTest {
         const val SETTLE_MS = 250L
         const val TAP_TOLERANCE_MS = 300L
         const val DRAG_TOLERANCE_MS = 500L
+        const val SEEK_TIMEOUT_MS = 20_000L
         const val PROBE_MODEL = "probe-model"
     }
 

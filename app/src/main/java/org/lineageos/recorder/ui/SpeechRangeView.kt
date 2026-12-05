@@ -10,7 +10,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.util.AttributeSet
-import android.view.MotionEvent
 import android.view.View
 import androidx.core.graphics.ColorUtils
 import com.google.android.material.color.MaterialColors
@@ -78,8 +77,8 @@ class SpeechRangeView @JvmOverloads constructor(
         invalidate()
     }
 
-    /** Never consumes a touch, so the slider underneath receives it. */
-    override fun onTouchEvent(event: MotionEvent): Boolean = false
+    // No onTouchEvent override: the view is not clickable, so View returns false and the slider
+    // underneath receives every touch. Overriding it would need performClick (lint: ClickableViewAccessibility).
 
     /**
      * Claims no space unless the parent gives an exact size. The overlay sits over the slider, so it
