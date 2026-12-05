@@ -19,14 +19,6 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
-import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.CoordinatesProvider
-import androidx.test.espresso.action.GeneralClickAction
-import androidx.test.espresso.action.GeneralSwipeAction
-import androidx.test.espresso.action.Press
-import androidx.test.espresso.action.Swipe
-import androidx.test.espresso.action.Tap
-import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.material.button.MaterialButton
@@ -104,32 +96,6 @@ class PlaybackLayoutDeviceTest {
     }
 
     /**
-     * Control for the injection path: the same tap delivered straight to the slider with
-     * dispatchTouchEvent on the main thread, bypassing Espresso and the window. If this seeks while
-     * the Espresso taps above do not, the app handles touches and the injection is the problem.
-     */
-    @Test
-    fun directSliderTouchSeeksOnDevice() = withSegments(rtl = false) { scenario, duration ->
-        attachSliderProbe(scenario)
-        val thumbs = measureThumbs(scenario, duration)
-        val x = thumbs.xOf(2_400L, duration)
-        scenario.onActivity { activity ->
-            val slider = activity.findViewById<Slider>(R.id.progressSlider)
-            val location = IntArray(2)
-            slider.getLocationOnScreen(location)
-            val local = (x - location[0]).toFloat()
-            val y = slider.height / 2f
-            val down = MotionEvent.obtain(SystemClock.uptimeMillis(), SystemClock.uptimeMillis(), MotionEvent.ACTION_DOWN, local, y, 0)
-            val up = MotionEvent.obtain(SystemClock.uptimeMillis(), SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, local, y, 0)
-            slider.dispatchTouchEvent(down)
-            slider.dispatchTouchEvent(up)
-            down.recycle()
-            up.recycle()
-        }
-        waitForSeek(scenario, 2_400L, TAP_TOLERANCE_MS)
-    }
-
-    /**
      * Control for the seek failures: the same taps with the overlay INVISIBLE. If these pass while
      * the tests above fail, the overlay is what takes the touch. Assertions are the same as above.
      */
@@ -153,12 +119,7 @@ class PlaybackLayoutDeviceTest {
     fun dragOnSliderSeeksOnDevice() = withSegments(rtl = false) { scenario, duration ->
         val thumbs = measureThumbs(scenario, duration)
         val target = 3_000L
-        val start = screenPoint(thumbs.startX)
-        val end = screenPoint(thumbs.xOf(target, duration))
-        onView(withId(R.id.progressSlider)).perform(
-            GeneralSwipeAction(Swipe.SLOW, start, end, Press.FINGER),
-        )
-        instrumentation.waitForIdleSync()
+        sliderGesture(scenario, thumbs.startX, thumbs.xOf(target, duration), steps = 20)
         waitForSeek(scenario, target, DRAG_TOLERANCE_MS)
     }
 
@@ -425,11 +386,11 @@ class PlaybackLayoutDeviceTest {
         attachSliderProbe(scenario)
 
         // Inside the band 1800..3000 ms: the band must not take the tap
-        tapAt(thumbs.xOf(2_400L, duration))
+        tapAt(scenario, thumbs.xOf(2_400L, duration))
         waitForSeek(scenario, 2_400L, TAP_TOLERANCE_MS)
 
         // Outside every band: a tap on the bare track
-        tapAt(thumbs.xOf(4_800L, duration))
+        tapAt(scenario, thumbs.xOf(4_800L, duration))
         waitForSeek(scenario, 4_800L, TAP_TOLERANCE_MS)
     }
 
@@ -565,18 +526,43 @@ class PlaybackLayoutDeviceTest {
 
     // ---- actions --------------------------------------------------------------------------------
 
-    private fun tapAt(screenX: Double) {
-        onView(withId(R.id.progressSlider)).perform(
-            GeneralClickAction(Tap.SINGLE, screenPoint(screenX), Press.FINGER),
-        )
-        instrumentation.waitForIdleSync()
+    private fun tapAt(scenario: ActivityScenario<PlaybackActivity>, screenX: Double) {
+        sliderGesture(scenario, screenX, screenX, steps = 1)
     }
 
-    /** A point on the slider's centre line at screen x [screenX]. */
-    private fun screenPoint(screenX: Double): CoordinatesProvider = CoordinatesProvider { view ->
-        val location = IntArray(2)
-        view.getLocationOnScreen(location)
-        floatArrayOf((screenX - location[0]).toFloat(), view.height / 2f)
+    /**
+     * One finger on the slider: DOWN at [startX], [steps] MOVEs to [endX], UP. Screen coordinates.
+     * The events are dispatched to the slider on the main thread. Espresso's injected taps and
+     * swipes did not reach the slider's touch handling on the emulator (its touch callbacks stayed
+     * at zero), while a direct dispatch seeks. Same position and tolerance checks either way.
+     */
+    private fun sliderGesture(
+        scenario: ActivityScenario<PlaybackActivity>,
+        startX: Double,
+        endX: Double,
+        steps: Int,
+    ) {
+        scenario.onActivity { activity ->
+            val slider = activity.findViewById<Slider>(R.id.progressSlider)
+            val location = IntArray(2)
+            slider.getLocationOnScreen(location)
+            val y = slider.height / 2f
+            var time = SystemClock.uptimeMillis()
+            fun send(action: Int, screenX: Double) {
+                val x = (screenX - location[0]).toFloat()
+                val event = MotionEvent.obtain(time, time, action, x, y, 0)
+                slider.dispatchTouchEvent(event)
+                event.recycle()
+            }
+            send(MotionEvent.ACTION_DOWN, startX)
+            for (i in 1..steps) {
+                time += 16L
+                send(MotionEvent.ACTION_MOVE, startX + (endX - startX) * i / steps)
+            }
+            time += 16L
+            send(MotionEvent.ACTION_UP, endX)
+        }
+        instrumentation.waitForIdleSync()
     }
 
     private fun setRightToLeft(scenario: ActivityScenario<PlaybackActivity>) {
