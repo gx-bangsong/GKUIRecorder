@@ -294,7 +294,11 @@ class PlaybackLayoutDeviceTest {
         for ((name, view) in shown) {
             val rect = rectOf(view)
             assertTrue("$label: $name must be shown", view.isShown)
-            assertTrue("$label: $name has no size: $rect", rect.width() > 0 && rect.height() > 0)
+            assertTrue(
+                "$label: $name has no size: $rect; pane=${rectOf(activity.findViewById(R.id.transcriptPane))} " +
+                    "scroll=${rectOf(activity.findViewById(R.id.transcriptScroll))} root=$root",
+                rect.width() > 0 && rect.height() > 0,
+            )
             assertTrue("$label: $name is outside the root: $rect in $root", root.contains(rect))
             val parent = rectOf(view.parent as View)
             assertTrue("$label: $name is clipped by its row: $rect in $parent", parent.contains(rect))

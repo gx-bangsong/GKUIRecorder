@@ -17,7 +17,8 @@ import android.view.WindowManager
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
-import androidx.test.espresso.action.ViewActions.scrollTo
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -68,7 +69,8 @@ class PlaybackKeepAwakeDeviceTest {
                 .putExtra(PlaybackActivity.EXTRA_SHOW_TRANSCRIPT, true)
             ActivityScenario.launch<PlaybackActivity>(intent).use { scenario ->
                 waitUntil(scenario) { PlaybackSession.prepared && PlaybackSession.uri == uri }
-                onView(withId(R.id.transcriptKeepAwakeButton)).perform(scrollTo())
+                // The action rows are pinned below the transcript scroll, so no scrolling is needed
+                onView(withId(R.id.transcriptKeepAwakeButton)).check(matches(isDisplayed()))
                 instrumentation.waitForIdleSync()
 
                 // Layout: the row must not clip or overlap.
