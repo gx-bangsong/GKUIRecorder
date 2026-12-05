@@ -77,14 +77,9 @@ class SpeechRangeView @JvmOverloads constructor(
         invalidate()
     }
 
-    /**
-     * Never a touch target. The view is not clickable, so View.onTouchEvent would return false, but
-     * on device the overlay was still the deepest view at a tap on the track. Answering false here
-     * makes ViewGroup skip this child for hit-testing, so every touch goes to the slider underneath.
-     * Drawing is unaffected. This is not onTouchEvent, which would need performClick (lint:
-     * ClickableViewAccessibility).
-     */
-    override fun pointInView(localX: Float, localY: Float, slop: Float): Boolean = false
+    // No onTouchEvent override: the view is not clickable, so View returns false and the slider
+    // underneath receives every touch. Overriding it would need performClick (lint: ClickableViewAccessibility).
+    // pointInView is not overridable from the public SDK, so it is not overridden here.
 
     /**
      * Claims no space unless the parent gives an exact size. The overlay sits over the slider, so it
