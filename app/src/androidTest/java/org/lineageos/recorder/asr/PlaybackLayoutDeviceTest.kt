@@ -12,7 +12,9 @@ import android.graphics.Bitmap
 import android.graphics.Rect
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.provider.MediaStore
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.lifecycle.Lifecycle
@@ -29,6 +31,13 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.slider.Slider
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -41,13 +50,6 @@ import org.lineageos.recorder.R
 import org.lineageos.recorder.asr.transcription.SpeechRange
 import org.lineageos.recorder.asr.transcription.TranscriptSegment
 import org.lineageos.recorder.ui.SpeechRangeView
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.sin
 
 /**
  * Device checks for the playback screen. NOT RUN until the emulator workflow runs them.
@@ -99,6 +101,32 @@ class PlaybackLayoutDeviceTest {
     @Test
     fun bandsAlignWithSliderTrackInRightToLeftOnDevice() = withSegments(rtl = true) { scenario, duration ->
         checkAlignment(scenario, duration, rtl = true)
+    }
+
+    /**
+     * Control for the injection path: the same tap delivered straight to the slider with
+     * dispatchTouchEvent on the main thread, bypassing Espresso and the window. If this seeks while
+     * the Espresso taps above do not, the app handles touches and the injection is the problem.
+     */
+    @Test
+    fun directSliderTouchSeeksOnDevice() = withSegments(rtl = false) { scenario, duration ->
+        attachSliderProbe(scenario)
+        val thumbs = measureThumbs(scenario, duration)
+        val x = thumbs.xOf(2_400L, duration)
+        scenario.onActivity { activity ->
+            val slider = activity.findViewById<Slider>(R.id.progressSlider)
+            val location = IntArray(2)
+            slider.getLocationOnScreen(location)
+            val local = (x - location[0]).toFloat()
+            val y = slider.height / 2f
+            val down = MotionEvent.obtain(SystemClock.uptimeMillis(), SystemClock.uptimeMillis(), MotionEvent.ACTION_DOWN, local, y, 0)
+            val up = MotionEvent.obtain(SystemClock.uptimeMillis(), SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, local, y, 0)
+            slider.dispatchTouchEvent(down)
+            slider.dispatchTouchEvent(up)
+            down.recycle()
+            up.recycle()
+        }
+        waitForSeek(scenario, 2_400L, TAP_TOLERANCE_MS)
     }
 
     /**
