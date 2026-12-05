@@ -14,6 +14,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import android.view.View
+import android.view.ViewGroup
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
@@ -423,19 +424,51 @@ class PlaybackLayoutDeviceTest {
         return result!!
     }
 
+    /**
+     * Diagnostic only: the deepest visible view under the point where [target] would be tapped on
+     * [slider], so a timeout shows what actually receives the touch.
+     */
+    private fun topViewAt(activity: PlaybackActivity, slider: Slider, target: Long): String {
+        val duration = PlaybackSession.durationMs.coerceAtLeast(1L)
+        val location = IntArray(2)
+        slider.getLocationOnScreen(location)
+        val x = location[0] + slider.trackSidePadding +
+            (target.toDouble() / duration) * slider.trackWidth
+        val y = location[1] + slider.height / 2
+        fun deepest(v: View): View? {
+            if (!v.isShown) return null
+            val r = IntArray(2)
+            v.getLocationOnScreen(r)
+            if (x < r[0] || x >= r[0] + v.width || y < r[1] || y >= r[1] + v.height) return null
+            if (v is ViewGroup) {
+                for (i in v.childCount - 1 downTo 0) {
+                    deepest(v.getChildAt(i))?.let { return it }
+                }
+            }
+            return v
+        }
+        val hit = deepest(activity.window.decorView) ?: return "none"
+        return "${hit.javaClass.simpleName}#${hit.id}"
+    }
+
     /** Waits for a seek to [target]. On timeout the message has the slider value and the position. */
     private fun waitForSeek(scenario: ActivityScenario<PlaybackActivity>, target: Long, tolerance: Long) {
         val deadline = System.currentTimeMillis() + SEEK_TIMEOUT_MS
         var position = -1L
         var sliderValue = Float.NaN
+        var detail = ""
         while (true) {
             scenario.onActivity {
                 position = PlaybackSession.positionMs()
-                sliderValue = it.findViewById<Slider>(R.id.progressSlider).value
+                val slider = it.findViewById<Slider>(R.id.progressSlider)
+                sliderValue = slider.value
+                detail = "enabled=${slider.isEnabled} shown=${slider.isShown} " +
+                    "duration=${PlaybackSession.durationMs} prepared=${PlaybackSession.prepared} " +
+                    "sliderRect=${rectOf(slider)} topAtTarget=${topViewAt(it, slider, target)}"
             }
             if (abs(position - target) < tolerance) return
             if (System.currentTimeMillis() >= deadline) {
-                throw AssertionError("seek to $target not reached: position=$position slider=$sliderValue")
+                throw AssertionError("seek to $target not reached: position=$position slider=$sliderValue $detail")
             }
             Thread.sleep(100L)
         }
