@@ -11,6 +11,7 @@ import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import android.view.View
 import androidx.lifecycle.Lifecycle
@@ -159,6 +160,164 @@ class PlaybackLayoutDeviceTest {
             }
         } finally {
             context.contentResolver.delete(uri, null, null)
+        }
+    }
+
+    // ---- overlay geometry and container height ---------------------------------------------------
+
+    @Test
+    fun speechOverlayMatchesSliderBoundsWithoutGrowingContainerOnDevice() {
+        val uri = insertWav(seconds = 6)
+        try {
+            saveSegments(uri, sampleSegments())
+            ActivityScenario.launch<PlaybackActivity>(intentFor(uri)).use { scenario ->
+                waitUntil(scenario) { PlaybackSession.prepared && PlaybackSession.uri == uri }
+                waitUntil(scenario) { bands(scenario).first.isNotEmpty() }
+                instrumentation.waitForIdleSync()
+                scenario.onActivity { activity ->
+                    val slider = activity.findViewById<Slider>(R.id.progressSlider)
+                    val overlay = activity.findViewById<SpeechRangeView>(R.id.speechRangeView)
+                    val container = slider.parent as View
+                    // The overlay covers exactly the slider, and the container is no taller than the slider
+                    assertEquals("overlay bounds must equal slider bounds", rectOf(slider), rectOf(overlay))
+                    assertEquals("progress container must follow the slider height", slider.height, container.height)
+                    assertEquals("progress container must follow the slider width", slider.width, container.width)
+                    // The overlay takes no input and is hidden from accessibility; the slider keeps focus
+                    assertFalse("overlay must not be clickable", overlay.isClickable)
+                    assertFalse("overlay must not be focusable", overlay.isFocusable)
+                    assertEquals(
+                        View.IMPORTANT_FOR_ACCESSIBILITY_NO,
+                        overlay.importantForAccessibility,
+                    )
+                    assertTrue("slider must stay focusable", slider.isFocusable)
+                }
+                scenario.onActivity { checkControls(it, "overlay portrait audio") }
+            }
+        } finally {
+            context.contentResolver.delete(uri, null, null)
+        }
+    }
+
+    // ---- transcript action row ------------------------------------------------------------------
+
+    @Test
+    fun transcriptActionRowNoTranscriptPortraitOnDevice() = transcriptActionRowCase(
+        label = "no transcript portrait",
+        completed = false,
+        orientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+    )
+
+    @Test
+    fun transcriptActionRowCompletedPortraitOnDevice() = transcriptActionRowCase(
+        label = "completed portrait",
+        completed = true,
+        orientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+    )
+
+    @Test
+    fun transcriptActionRowCompletedLandscapeOnDevice() = transcriptActionRowCase(
+        label = "completed landscape",
+        completed = true,
+        orientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
+    )
+
+    @Test
+    fun transcriptActionRowCompletedLargeFontOnDevice() {
+        setFontScale("1.3")
+        try {
+            transcriptActionRowCase(
+                label = "completed portrait font 1.3",
+                completed = true,
+                orientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+            )
+        } finally {
+            setFontScale("1.0")
+        }
+    }
+
+    /**
+     * Opens the Transcript tab for a recording with or without a completed transcript, in the
+     * given orientation, and checks every action control that is shown. The in-progress state
+     * needs a real active run and is NOT covered here; see the report.
+     */
+    private fun transcriptActionRowCase(label: String, completed: Boolean, orientation: Int) {
+        val uri = insertWav(seconds = 6)
+        try {
+            if (completed) saveSegments(uri, sampleSegments())
+            ActivityScenario.launch<PlaybackActivity>(intentFor(uri)).use { scenario ->
+                waitUntil(scenario) { PlaybackSession.prepared && PlaybackSession.uri == uri }
+                scenario.onActivity { it.findViewById<MaterialButton>(R.id.tabTranscriptButton).performClick() }
+                instrumentation.waitForIdleSync()
+                scenario.onActivity { it.requestedOrientation = orientation }
+                instrumentation.waitForIdleSync()
+                waitUntil(scenario) { PlaybackSession.prepared && PlaybackSession.uri == uri }
+                scenario.onActivity { it.findViewById<MaterialButton>(R.id.tabTranscriptButton).performClick() }
+                instrumentation.waitForIdleSync()
+                scenario.onActivity { checkTranscriptActionRow(it, label, completed) }
+            }
+        } finally {
+            context.contentResolver.delete(uri, null, null)
+        }
+    }
+
+    /**
+     * Full-bounds checks for the shown Transcript actions: each is visible and inside the root and
+     * its row, none overlap, and the enabled state matches the transcript state.
+     */
+    private fun checkTranscriptActionRow(activity: PlaybackActivity, label: String, completed: Boolean) {
+        val root = rectOf(activity.findViewById(R.id.rootLayout))
+        val all = listOf(
+            R.id.transcriptActionButton,
+            R.id.cancelTranscriptButton,
+            R.id.pauseTranscriptButton,
+            R.id.copyTranscriptButton,
+            R.id.exportTranscriptButton,
+            R.id.transcriptKeepAwakeButton,
+        ).map { id -> activity.resources.getResourceEntryName(id) to activity.findViewById<View>(id) }
+        val shown = all.filter { it.second.visibility == View.VISIBLE }
+        val names = shown.map { it.first }
+
+        // Without an active run, cancel and pause are hidden. Start and keep-awake are always shown
+        assertFalse("$label: cancel must be hidden", "cancelTranscriptButton" in names)
+        assertFalse("$label: pause must be hidden", "pauseTranscriptButton" in names)
+        assertTrue("$label: the transcript action must be shown", "transcriptActionButton" in names)
+        assertTrue("$label: keep-awake must be shown", "transcriptKeepAwakeButton" in names)
+
+        // Copy and export are enabled only when there is text
+        val action = activity.findViewById<MaterialButton>(R.id.transcriptActionButton)
+        assertEquals("$label: action text", activity.getString(
+            if (completed) R.string.transcript_redo else R.string.transcribe,
+        ), action.text.toString())
+        assertEquals("$label: copy enabled", completed, activity.findViewById<View>(R.id.copyTranscriptButton).isEnabled)
+        assertEquals("$label: export enabled", completed, activity.findViewById<View>(R.id.exportTranscriptButton).isEnabled)
+
+        for ((name, view) in shown) {
+            val rect = rectOf(view)
+            assertTrue("$label: $name must be shown", view.isShown)
+            assertTrue("$label: $name has no size: $rect", rect.width() > 0 && rect.height() > 0)
+            assertTrue("$label: $name is outside the root: $rect in $root", root.contains(rect))
+            val parent = rectOf(view.parent as View)
+            assertTrue("$label: $name is clipped by its row: $rect in $parent", parent.contains(rect))
+            if (view.isEnabled) {
+                assertTrue("$label: $name must be clickable", view.isClickable)
+            }
+        }
+        for (i in shown.indices) {
+            for (j in i + 1 until shown.size) {
+                val a = rectOf(shown[i].second)
+                val b = rectOf(shown[j].second)
+                assertFalse(
+                    "$label: ${shown[i].first} overlaps ${shown[j].first}: $a and $b",
+                    Rect.intersects(a, b),
+                )
+            }
+        }
+    }
+
+    /** Changes the system font scale. The change applies to activities launched afterwards. */
+    private fun setFontScale(scale: String) {
+        instrumentation.uiAutomation.executeShellCommand("settings put system font_scale $scale").use { fd ->
+            ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes() }
         }
     }
 
@@ -401,6 +560,8 @@ class PlaybackLayoutDeviceTest {
             R.id.loopButton,
             R.id.speedButton,
             R.id.keepAwakeButton,
+            R.id.currentTimeTextView,
+            R.id.remainingTimeTextView,
         ).map { id -> activity.resources.getResourceEntryName(id) to rectOf(activity.findViewById(id)) }
         for ((name, rect) in controls) {
             assertTrue("$label: $name is outside the screen: $rect in $root", root.contains(rect))

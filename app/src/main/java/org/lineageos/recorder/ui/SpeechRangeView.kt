@@ -10,14 +10,13 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.util.AttributeSet
+import android.view.MeasureSpec
 import android.view.MotionEvent
 import android.view.View
 import androidx.core.graphics.ColorUtils
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.slider.Slider
 import org.lineageos.recorder.asr.transcription.SpeechRange
-import kotlin.math.max
-import kotlin.math.min
 
 /**
  * Draws the speech ranges as bands on the track of the [Slider] it is attached to with [attachTo].
@@ -83,6 +82,19 @@ class SpeechRangeView @JvmOverloads constructor(
     /** Never consumes a touch, so the slider underneath receives it. */
     override fun onTouchEvent(event: MotionEvent): Boolean = false
 
+    /**
+     * Claims no space unless the parent gives an exact size. The overlay sits over the slider, so it
+     * must not make its FrameLayout taller: a match_parent child measured AT_MOST would otherwise take
+     * the whole remaining height. The FrameLayout's second measure pass gives it an exact size, equal
+     * to the slider's.
+     */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        setMeasuredDimension(exactSizeOrZero(widthMeasureSpec), exactSizeOrZero(heightMeasureSpec))
+    }
+
+    private fun exactSizeOrZero(measureSpec: Int): Int =
+        if (MeasureSpec.getMode(measureSpec) == MeasureSpec.EXACTLY) MeasureSpec.getSize(measureSpec) else 0
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val slider = track ?: return
@@ -97,6 +109,7 @@ class SpeechRangeView @JvmOverloads constructor(
         val centreY = (slider.top - top).toFloat() + slider.height / 2f
         val halfHeight = slider.trackHeight / 2f
         val rtl = slider.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val trackEnd = originX + trackWidth
 
         fun xOf(ms: Long): Float {
             var fraction = ((ms - slider.valueFrom) / span).coerceIn(0f, 1f)
@@ -105,11 +118,14 @@ class SpeechRangeView @JvmOverloads constructor(
         }
 
         for (range in ranges) {
-            val a = xOf(range.startMs)
-            val b = xOf(range.endMs)
-            val from = min(a, b)
-            // A very short range stays visible as a thin band
-            val to = max(max(a, b), from + minBandWidth)
+            // Only the drawn span is adjusted; the range itself keeps its times
+            val (from, to) = SpeechBandGeometry.bandSpan(
+                xOf(range.startMs),
+                xOf(range.endMs),
+                minBandWidth,
+                originX,
+                trackEnd,
+            ) ?: continue
             bandRect.set(from, centreY - halfHeight, to, centreY + halfHeight)
             canvas.drawRoundRect(bandRect, halfHeight, halfHeight, bandPaint)
         }
