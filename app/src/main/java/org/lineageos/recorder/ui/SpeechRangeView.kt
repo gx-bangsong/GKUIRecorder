@@ -10,7 +10,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.util.AttributeSet
-import android.view.MeasureSpec
 import android.view.MotionEvent
 import android.view.View
 import androidx.core.graphics.ColorUtils
@@ -93,7 +92,11 @@ class SpeechRangeView @JvmOverloads constructor(
     }
 
     private fun exactSizeOrZero(measureSpec: Int): Int =
-        if (MeasureSpec.getMode(measureSpec) == MeasureSpec.EXACTLY) MeasureSpec.getSize(measureSpec) else 0
+        if (View.MeasureSpec.getMode(measureSpec) == View.MeasureSpec.EXACTLY) {
+            View.MeasureSpec.getSize(measureSpec)
+        } else {
+            0
+        }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
