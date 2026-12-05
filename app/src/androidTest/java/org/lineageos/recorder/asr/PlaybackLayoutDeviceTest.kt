@@ -394,6 +394,7 @@ class PlaybackLayoutDeviceTest {
 
     private fun checkTaps(scenario: ActivityScenario<PlaybackActivity>, duration: Long) {
         val thumbs = measureThumbs(scenario, duration)
+        attachSliderProbe(scenario)
 
         // Inside the band 1800..3000 ms: the band must not take the tap
         tapAt(thumbs.xOf(2_400L, duration))
@@ -417,6 +418,23 @@ class PlaybackLayoutDeviceTest {
      * and is trackWidth wide, mirrored in a right-to-left layout. Read from the slider itself, so
      * no screenshot pixels are needed and the result does not depend on the emulator's rendering.
      */
+    /** Diagnostic counts of the slider's own callbacks: start, stop, user change. */
+    private val sliderProbe = IntArray(3)
+    private var probeAttached = false
+
+    private fun attachSliderProbe(scenario: ActivityScenario<PlaybackActivity>) {
+        if (probeAttached) return
+        probeAttached = true
+        scenario.onActivity {
+            val slider = it.findViewById<Slider>(R.id.progressSlider)
+            slider.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
+                override fun onStartTrackingTouch(slider: Slider) { sliderProbe[0]++ }
+                override fun onStopTrackingTouch(slider: Slider) { sliderProbe[1]++ }
+            })
+            slider.addOnChangeListener { _, _, fromUser -> if (fromUser) sliderProbe[2]++ }
+        }
+    }
+
     private fun measureThumbs(scenario: ActivityScenario<PlaybackActivity>, duration: Long): Thumbs {
         var result: Thumbs? = null
         scenario.onActivity { activity ->
@@ -478,7 +496,8 @@ class PlaybackLayoutDeviceTest {
             }
             if (abs(position - target) < tolerance) return
             if (System.currentTimeMillis() >= deadline) {
-                throw AssertionError("seek to $target not reached: position=$position slider=$sliderValue $detail")
+                throw AssertionError("seek to $target not reached: position=$position slider=$sliderValue " +
+                    "probe(start,stop,userChange)=${sliderProbe.toList()} $detail")
             }
             Thread.sleep(100L)
         }
