@@ -101,6 +101,16 @@ class PlaybackLayoutDeviceTest {
         checkAlignment(scenario, duration, rtl = true)
     }
 
+    /**
+     * Control for the seek failures: the same taps with the overlay INVISIBLE. If these pass while
+     * the tests above fail, the overlay is what takes the touch. Assertions are the same as above.
+     */
+    @Test
+    fun tapSeeksWithOverlayHiddenOnDevice() = withSegments(rtl = false) { scenario, duration ->
+        setBandVisibility(scenario, View.INVISIBLE)
+        checkTaps(scenario, duration)
+    }
+
     @Test
     fun tapOnBandAndOnTrackSeeksOnDevice() = withSegments(rtl = false) { scenario, duration ->
         checkTaps(scenario, duration)
