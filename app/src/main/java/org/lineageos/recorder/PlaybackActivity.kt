@@ -87,6 +87,7 @@ class PlaybackActivity : AppCompatActivity(R.layout.activity_playback) {
     private val tabGroup by lazy { findViewById<MaterialButtonToggleGroup>(R.id.tabGroup) }
     private val audioGroup by lazy { findViewById<View>(R.id.audioGroup) }
     private val transcriptScroll by lazy { findViewById<ScrollView>(R.id.transcriptScroll) }
+    private val transcriptPane by lazy { findViewById<View>(R.id.transcriptPane) }
     private val transcriptStatusTextView by lazy { findViewById<TextView>(R.id.transcriptStatusTextView) }
     private val transcriptBannerTextView by lazy { findViewById<TextView>(R.id.transcriptBannerTextView) }
     private val transcriptTextView by lazy { findViewById<TextView>(R.id.transcriptTextView) }
@@ -797,6 +798,7 @@ class PlaybackActivity : AppCompatActivity(R.layout.activity_playback) {
 
     private fun showTab(transcript: Boolean) {
         audioGroup.isVisible = !transcript
+        transcriptPane.isVisible = transcript
         transcriptScroll.isVisible = transcript
         if (transcript) {
             loadTranscript()

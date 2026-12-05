@@ -115,10 +115,19 @@
                 tools:listitem="@layout/item_playback_row" />
         </LinearLayout>
 
+        <!-- The transcript text scrolls; the action rows stay pinned below it, so they are always on screen -->
+        <LinearLayout
+            android:id="@+id/transcriptPane"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:visibility="gone">
+
         <ScrollView
             android:id="@+id/transcriptScroll"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
             android:paddingHorizontal="24dp"
             android:paddingTop="12dp"
             android:visibility="gone">
@@ -184,81 +193,91 @@
                     android:text="@string/transcript_back_to_playing"
                     android:visibility="gone" />
 
-                <!-- Pause, cancel, and redo/transcribe. At most two of them show at once -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:orientation="horizontal">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/pauseTranscriptButton"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:visibility="gone" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/cancelTranscriptButton"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/transcribe_cancel"
-                        android:visibility="gone" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/transcriptActionButton"
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/transcribe"
-                        android:visibility="gone" />
-                </LinearLayout>
-
-                <!-- Copy and export, with keep-awake on the right. Its own row, so nothing is squeezed -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/copyTranscriptButton"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:enabled="false"
-                        android:text="@string/transcript_copy" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/exportTranscriptButton"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:enabled="false"
-                        android:text="@string/transcript_export" />
-
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="0dp"
-                        android:layout_weight="1" />
-
-                    <!-- Same option as the bottom bar, so it can be reached while reading the transcript -->
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/transcriptKeepAwakeButton"
-                        style="@style/Widget.Material3.Button.IconButton"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
-                        android:contentDescription="@string/playback_keep_screen_on"
-                        android:minWidth="48dp"
-                        android:padding="0dp"
-                        app:icon="@drawable/ic_keep_screen_on"
-                        app:iconGravity="textStart"
-                        app:iconPadding="0dp" />
-                </LinearLayout>
             </LinearLayout>
         </ScrollView>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="24dp"
+            android:paddingBottom="8dp">
+
+        <!-- Pause, cancel, and redo/transcribe. At most two of them show at once -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/pauseTranscriptButton"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/cancelTranscriptButton"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/transcribe_cancel"
+                android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/transcriptActionButton"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/transcribe"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <!-- Copy and export, with keep-awake on the right. Its own row, so nothing is squeezed -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/copyTranscriptButton"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:enabled="false"
+                android:text="@string/transcript_copy" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/exportTranscriptButton"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:enabled="false"
+                android:text="@string/transcript_export" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <!-- Same option as the bottom bar, so it can be reached while reading the transcript -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/transcriptKeepAwakeButton"
+                style="@style/Widget.Material3.Button.IconButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/playback_keep_screen_on"
+                android:minWidth="48dp"
+                android:padding="0dp"
+                app:icon="@drawable/ic_keep_screen_on"
+                app:iconGravity="textStart"
+                app:iconPadding="0dp" />
+        </LinearLayout>
+        </LinearLayout>
+        </LinearLayout>
     </FrameLayout>
 
     <!-- Bottom: progress bar, then the transport controls -->
