@@ -6,6 +6,8 @@
 package org.lineageos.recorder.asr
 
 import android.content.ContentValues
+import android.content.Context
+
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
@@ -21,8 +23,20 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.CoroutineWorker
+
+import androidx.work.OneTimeWorkRequestBuilder
+
+import androidx.work.WorkManager
+
+import androidx.work.WorkerParameters
+
+import androidx.work.workDataOf
+
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.slider.Slider
+import java.io.File
+
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
@@ -30,6 +44,8 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlinx.coroutines.delay
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -237,22 +253,26 @@ class PlaybackLayoutDeviceTest {
     @Test
     fun transcriptActionRowNoTranscriptPortraitOnDevice() = transcriptActionRowCase(
         label = "no transcript portrait",
-        completed = false,
+        state = TranscriptState.NONE,
         orientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+        screenshot = "action-row-no-transcript-portrait",
     )
 
     @Test
     fun transcriptActionRowCompletedPortraitOnDevice() = transcriptActionRowCase(
         label = "completed portrait",
-        completed = true,
+        state = TranscriptState.COMPLETED,
         orientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+        screenshot = "action-row-completed-portrait",
     )
 
+    /** The emulator's landscape height (1080 px) is the short edge: this is the short landscape case. */
     @Test
     fun transcriptActionRowCompletedLandscapeOnDevice() = transcriptActionRowCase(
-        label = "completed landscape",
-        completed = true,
+        label = "short landscape",
+        state = TranscriptState.COMPLETED,
         orientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
+        screenshot = "action-row-completed-landscape",
     )
 
     @Test
@@ -261,23 +281,45 @@ class PlaybackLayoutDeviceTest {
         try {
             transcriptActionRowCase(
                 label = "completed portrait font 1.3",
-                completed = true,
+                state = TranscriptState.COMPLETED,
                 orientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+                screenshot = "action-row-completed-portrait-font-1-3",
             )
         } finally {
             setFontScale("1.0")
         }
     }
 
+    @Test
+    fun transcriptActionRowRunningPortraitOnDevice() = transcriptActionRowCase(
+        label = "running portrait",
+        state = TranscriptState.RUNNING,
+        orientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+        screenshot = "action-row-running-portrait",
+    )
+
+    private enum class TranscriptState { NONE, COMPLETED, RUNNING }
+
     /**
-     * Opens the Transcript tab for a recording with or without a completed transcript, in the
-     * given orientation, and checks every action control that is shown. The in-progress state
-     * needs a real active run and is NOT covered here; see the report.
+     * Opens the Transcript tab for a recording in the given transcript state and orientation, checks
+     * the action controls against that state (the exact set shown, full bounds, enabled), and saves
+     * a screenshot. The running state holds a live work item, so the tab sees an active run.
      */
-    private fun transcriptActionRowCase(label: String, completed: Boolean, orientation: Int) {
+    private fun transcriptActionRowCase(
+        label: String,
+        state: TranscriptState,
+        orientation: Int,
+        screenshot: String,
+    ) {
         val uri = insertWav(seconds = 6)
+        val workManager = WorkManager.getInstance(context)
+        val tag = TranscriptionScheduler.tag(uri.toString())
         try {
-            if (completed) saveSegments(uri, sampleSegments())
+            when (state) {
+                TranscriptState.NONE -> Unit
+                TranscriptState.COMPLETED -> saveSegments(uri, sampleSegments())
+                TranscriptState.RUNNING -> startHeldRun(uri)
+            }
             ActivityScenario.launch<PlaybackActivity>(intentFor(uri)).use { scenario ->
                 waitUntil(scenario) { PlaybackSession.prepared && PlaybackSession.uri == uri }
                 scenario.onActivity { it.findViewById<MaterialButton>(R.id.tabTranscriptButton).performClick() }
@@ -287,18 +329,43 @@ class PlaybackLayoutDeviceTest {
                 waitUntil(scenario) { PlaybackSession.prepared && PlaybackSession.uri == uri }
                 scenario.onActivity { it.findViewById<MaterialButton>(R.id.tabTranscriptButton).performClick() }
                 instrumentation.waitForIdleSync()
-                scenario.onActivity { checkTranscriptActionRow(it, label, completed) }
+                waitUntil(scenario) { actionRowSettled(scenario, state) }
+                scenario.onActivity { checkTranscriptActionRow(it, label, state) }
+                saveScreenshot(screenshot)
             }
         } finally {
+            workManager.cancelAllWorkByTag(tag)
             context.contentResolver.delete(uri, null, null)
         }
     }
 
-    /**
-     * Full-bounds checks for the shown Transcript actions: each is visible and inside the root and
-     * its row, none overlap, and the enabled state matches the transcript state.
-     */
-    private fun checkTranscriptActionRow(activity: PlaybackActivity, label: String, completed: Boolean) {
+    /** A RUNNING record and a live work item with the recording's tag. Test only; no model runs. */
+    private fun startHeldRun(uri: Uri) {
+        AsrRuntime.transcripts(context).start(uri.toString(), PROBE_MODEL, "v1", "auto")
+        WorkManager.getInstance(context).enqueue(
+            OneTimeWorkRequestBuilder<HeldTranscriptionWorker>()
+                .addTag(TranscriptionScheduler.tag(uri.toString()))
+                .build(),
+        )
+        val deadline = System.currentTimeMillis() + 20_000L
+        while (TranscriptionScheduler.activePhase(context, uri.toString()) == null) {
+            if (System.currentTimeMillis() >= deadline) throw AssertionError("held run did not start")
+            Thread.sleep(100L)
+        }
+    }
+
+    /** The action controls match the state: the start control or the running controls, not both. */
+    private fun actionRowSettled(scenario: ActivityScenario<PlaybackActivity>, state: TranscriptState): Boolean {
+        var settled = false
+        scenario.onActivity { activity ->
+            val running = state == TranscriptState.RUNNING
+            settled = activity.findViewById<View>(R.id.cancelTranscriptButton).isVisible == running &&
+                activity.findViewById<View>(R.id.transcriptActionButton).isVisible == !running
+        }
+        return settled
+    }
+
+    private fun checkTranscriptActionRow(activity: PlaybackActivity, label: String, state: TranscriptState) {
         val root = rectOf(activity.findViewById(R.id.rootLayout))
         val all = listOf(
             R.id.transcriptActionButton,
@@ -309,21 +376,32 @@ class PlaybackLayoutDeviceTest {
             R.id.transcriptKeepAwakeButton,
         ).map { id -> activity.resources.getResourceEntryName(id) to activity.findViewById<View>(id) }
         val shown = all.filter { it.second.visibility == View.VISIBLE }
-        val names = shown.map { it.first }
 
-        // Without an active run, cancel and pause are hidden. Start and keep-awake are always shown
-        assertFalse("$label: cancel must be hidden", "cancelTranscriptButton" in names)
-        assertFalse("$label: pause must be hidden", "pauseTranscriptButton" in names)
-        assertTrue("$label: the transcript action must be shown", "transcriptActionButton" in names)
-        assertTrue("$label: keep-awake must be shown", "transcriptKeepAwakeButton" in names)
+        // The exact set shown for each state
+        val expected = if (state == TranscriptState.RUNNING) {
+            setOf("cancelTranscriptButton", "pauseTranscriptButton", "copyTranscriptButton",
+                "exportTranscriptButton", "transcriptKeepAwakeButton")
+        } else {
+            setOf("transcriptActionButton", "copyTranscriptButton", "exportTranscriptButton",
+                "transcriptKeepAwakeButton")
+        }
+        assertEquals("$label: shown controls", expected, shown.map { it.first }.toSet())
 
-        // Copy and export are enabled only when there is text
-        val action = activity.findViewById<MaterialButton>(R.id.transcriptActionButton)
-        assertEquals("$label: action text", activity.getString(
-            if (completed) R.string.transcript_redo else R.string.transcribe,
-        ), action.text.toString())
-        assertEquals("$label: copy enabled", completed, activity.findViewById<View>(R.id.copyTranscriptButton).isEnabled)
-        assertEquals("$label: export enabled", completed, activity.findViewById<View>(R.id.exportTranscriptButton).isEnabled)
+        // Copy and export are enabled only when there is text (completed)
+        val hasBody = state == TranscriptState.COMPLETED
+        if (state != TranscriptState.RUNNING) {
+            val action = activity.findViewById<MaterialButton>(R.id.transcriptActionButton)
+            assertEquals(
+                "$label: action text",
+                activity.getString(
+                    if (state == TranscriptState.COMPLETED) R.string.transcript_redo else R.string.transcribe,
+                ),
+                action.text.toString(),
+            )
+        }
+        val copy = activity.findViewById<View>(R.id.copyTranscriptButton)
+        assertEquals("$label: copy enabled", hasBody, copy.isEnabled)
+        assertEquals("$label: export enabled", hasBody, activity.findViewById<View>(R.id.exportTranscriptButton).isEnabled)
 
         for ((name, view) in shown) {
             val rect = rectOf(view)
@@ -719,6 +797,17 @@ class PlaybackLayoutDeviceTest {
         const val PROBE_MODEL = "probe-model"
     }
 
+    /** Saves the current screen to the app's files, for emulator-evidence.sh. */
+    private fun saveScreenshot(name: String) {
+        instrumentation.waitForIdleSync()
+        Thread.sleep(SETTLE_MS)
+        val bitmap = instrumentation.uiAutomation.takeScreenshot()
+        assertNotNull("screenshot $name", bitmap)
+        File(context.filesDir, "$name.png").outputStream().use {
+            bitmap!!.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
     private fun waitUntil(
         scenario: ActivityScenario<PlaybackActivity>,
         timeoutMs: Long = 20_000L,
@@ -770,5 +859,22 @@ class PlaybackLayoutDeviceTest {
             buffer.putShort((sin(2 * PI * 440 * i / rate) * 3_000).toInt().toShort())
         }
         return buffer.array()
+    }
+}
+
+/**
+ * Keeps a transcription work item open, so the Transcript tab sees an active run. It does no
+ * transcription. Used only by PlaybackLayoutDeviceTest.
+ */
+class HeldTranscriptionWorker(context: Context, params: WorkerParameters) :
+    CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        setProgress(workDataOf(TranscriptionWorker.KEY_PHASE to RunPhase.FULL.name))
+        delay(HOLD_MS)
+        return Result.success()
+    }
+
+    private companion object {
+        const val HOLD_MS = 10 * 60_000L
     }
 }

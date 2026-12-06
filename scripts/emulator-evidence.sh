@@ -28,7 +28,7 @@ upload_png() {
 for f in instrument.log gradle-install.log highlight-evidence/results.txt; do
     if [ -s "$f" ]; then upload_text "$f"; else warn evidence "$f missing"; fi
 done
-for f in layout-transcript-off.png layout-transcript-on.png layout-transcript-highlight.png; do
+for f in layout-transcript-off.png layout-transcript-on.png layout-transcript-highlight.png action-row-no-transcript-portrait.png action-row-completed-portrait.png action-row-completed-landscape.png action-row-completed-portrait-font-1-3.png action-row-running-portrait.png; do
     if [ -s "$f" ]; then upload_png "$f"; else warn evidence "$f missing"; fi
 done
 exit 0
