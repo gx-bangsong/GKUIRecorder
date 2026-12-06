@@ -239,6 +239,7 @@
     <string name="playback_keep_screen_on">Zadrži zaslon uključenim</string>
     <plurals name="recording_selection_count">
         <item quantity="one">%d odabrano</item>
+        <item quantity="few">%d odabrano</item>
         <item quantity="other">%d odabrano</item>
     </plurals>
 </resources>

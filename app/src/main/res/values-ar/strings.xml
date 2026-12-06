@@ -237,7 +237,11 @@
     <string name="dialog_permissions_phone_notifications">يحتاج Recorder إلى الوصول إلى حالة الهاتف لمنع التطبيق من التسجيل أثناء المكالمة، وإذن الإشعارات لعرض عناصر التحكم في التسجيل</string>
     <string name="dialog_permissions_mic_phone_notifications">يحتاج Recorder إلى إذن الميكروفون لتسجيل الصوت، والوصول إلى حالة الهاتف لمنع التسجيل أثناء المكالمة، وإذن الإشعارات لعرض عناصر التحكم في التسجيل</string>
     <plurals name="recording_selection_count">
+        <item quantity="zero">تم اختيار %d</item>
         <item quantity="one">تم اختيار %d</item>
+        <item quantity="two">تم اختيار %d</item>
+        <item quantity="few">تم اختيار %d</item>
+        <item quantity="many">تم اختيار %d</item>
         <item quantity="other">تم اختيار %d</item>
     </plurals>
 </resources>

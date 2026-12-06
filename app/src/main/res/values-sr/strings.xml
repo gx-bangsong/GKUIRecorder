@@ -239,6 +239,7 @@
     <string name="playback_keep_screen_on">Држи екран укљученим</string>
     <plurals name="recording_selection_count">
         <item quantity="one">Изабрано: %d</item>
+        <item quantity="few">Изабрано: %d</item>
         <item quantity="other">Изабрано: %d</item>
     </plurals>
 </resources>

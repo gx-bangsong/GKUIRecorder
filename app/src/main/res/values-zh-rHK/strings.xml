@@ -35,7 +35,7 @@
     <string name="dialog_permissions_mic_phone">錄音機需要咪高風權限才能錄音，並需要存取電話狀態以避免在您通話期間錄音</string>
     <string name="dialog_permissions_mic_notifications">錄音機需要咪高風權限才能錄音，並需要通知權限以顯示錄音控制項。</string>
     <string name="dialog_permissions_phone_notifications">錄音機需要存取電話狀態以避免在您通話期間進行錄音，並需要通知權限以顯示錄音控制項</string>
-    <string name="dialog_permissions_mic_phone_notifications">錄音機需要咪高風權限才能錄音，並需要存取電話狀態以避免在您通話期間錄音；此外亦需要通知權限以顯示錄音控制項。﻿﻿</string>
+    <string name="dialog_permissions_mic_phone_notifications">錄音機需要咪高風權限才能錄音，並需要存取電話狀態以避免在您通話期間錄音；此外亦需要通知權限以顯示錄音控制項。</string>
     <string name="dialog_permissions_location">錄音機需要位置權限以自動標記錄音地點，協助您整理錄音</string>
     <string name="dialog_permissions_ask">再次詢問</string>
     <string name="dialog_permissions_dismiss">忽略</string>
