@@ -138,6 +138,42 @@ class PlaybackLayoutDeviceTest {
     }
 
     @Test
+    fun noTranscriptDrawsNoBands() {
+        val uri = insertWav(seconds = 6)
+        try {
+            ActivityScenario.launch<PlaybackActivity>(intentFor(uri)).use { scenario ->
+                waitUntil(scenario) { PlaybackSession.prepared && PlaybackSession.uri == uri }
+                waitUntil(scenario) { bands(scenario).second > 0L }
+                assertEquals(emptyList<SpeechRange>(), bands(scenario).first)
+            }
+        } finally {
+            context.contentResolver.delete(uri, null, null)
+        }
+    }
+
+    @Test
+    fun switchingToARecordingWithoutTranscriptLeavesNoBandsBehind() {
+        val withText = insertWav(seconds = 6)
+        val withoutText = insertWav(seconds = 6)
+        try {
+            saveSegments(withText, sampleSegments())
+            ActivityScenario.launch<PlaybackActivity>(intentFor(withText)).use { scenario ->
+                waitUntil(scenario) { PlaybackSession.prepared && PlaybackSession.uri == withText }
+                waitUntil(scenario) { bands(scenario).first.isNotEmpty() }
+            }
+            // A second screen for a different recording must not show the first one's bands
+            ActivityScenario.launch<PlaybackActivity>(intentFor(withoutText)).use { scenario ->
+                waitUntil(scenario) { PlaybackSession.prepared && PlaybackSession.uri == withoutText }
+                waitUntil(scenario) { bands(scenario).second > 0L }
+                assertEquals(emptyList<SpeechRange>(), bands(scenario).first)
+            }
+        } finally {
+            context.contentResolver.delete(withText, null, null)
+            context.contentResolver.delete(withoutText, null, null)
+        }
+    }
+
+    @Test
     fun bandsAreClearedWhenTheTranscriptIsReplacedByAnEmptyOne() {
         val uri = insertWav(seconds = 6)
         try {
