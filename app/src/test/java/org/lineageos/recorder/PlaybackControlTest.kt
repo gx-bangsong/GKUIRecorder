@@ -204,6 +204,10 @@ class PlaybackControlTest {
     fun seekTargetIsClampedToDuration() {
         control.seekTo(99_999L, play = false)
         assertEquals(listOf(10_000L), port.seeks)
+        // The player reaches the clamped target. FakePort does not move on its own, and a seek
+        // within tolerance of the current position is skipped (tap-to-play fix), so this keeps the
+        // fake consistent with a real player before the second seek.
+        port.positionMs = 10_000L
         control.seekTo(-5L, play = false)
         assertEquals(0L, port.seeks.last())
     }
