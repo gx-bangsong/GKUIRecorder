@@ -239,6 +239,8 @@
     <string name="playback_keep_screen_on">Не гасіць экран</string>
     <plurals name="recording_selection_count">
         <item quantity="one">Абрана: %d</item>
+        <item quantity="few">Абрана: %d</item>
+        <item quantity="many">Абрана: %d</item>
         <item quantity="other">Абрана: %d</item>
     </plurals>
 </resources>

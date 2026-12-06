@@ -239,6 +239,8 @@
     <string name="playback_keep_screen_on">Ponechať obrazovku zapnutú</string>
     <plurals name="recording_selection_count">
         <item quantity="one">Vybraté: %d</item>
+        <item quantity="few">Vybraté: %d</item>
+        <item quantity="many">Vybraté: %d</item>
         <item quantity="other">Vybraté: %d</item>
     </plurals>
 </resources>
