@@ -323,4 +323,7 @@ Apache Commons Compress: Apache License 2.0. https://commons.apache.org/proper/c
     <string name="playback_transcript_user_paused">Paused by you</string>
     <string name="playback_pause_transcript">Pause transcription</string>
     <string name="playback_resume_transcript">Resume transcription</string>
+    <!-- Numerals drawn on the skip icons and the speed label. Not words, so not translated. -->
+    <string name="playback_skip_seconds_value" translatable="false">10</string>
+    <string name="playback_speed_default_label" translatable="false">1x</string>
 </resources>

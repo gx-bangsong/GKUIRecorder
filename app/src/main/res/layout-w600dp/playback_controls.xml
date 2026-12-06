@@ -50,9 +50,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
-                    android:text="10"
+                    android:text="@string/playback_skip_seconds_value"
                     android:textColor="?attr/colorOnSecondaryContainer"
-                    android:textSize="10sp"
+                    android:textSize="11sp"
                     android:textStyle="bold"
                     android:importantForAccessibility="no" />
             </FrameLayout>
@@ -92,9 +92,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
-                    android:text="10"
+                    android:text="@string/playback_skip_seconds_value"
                     android:textColor="?attr/colorOnSecondaryContainer"
-                    android:textSize="10sp"
+                    android:textSize="11sp"
                     android:textStyle="bold"
                     android:importantForAccessibility="no" />
             </FrameLayout>
@@ -108,7 +108,7 @@
                 android:minWidth="0dp"
                 android:paddingHorizontal="8dp"
                 android:singleLine="true"
-                android:text="1x" />
+                android:text="@string/playback_speed_default_label" />
 
             <!-- Keep the screen on while reading along. Off by default. Icon-only, on the right to balance the loop button -->
             <com.google.android.material.button.MaterialButton

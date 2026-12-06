@@ -29,6 +29,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.Toolbar
+import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
@@ -165,7 +166,7 @@ class PlaybackActivity : AppCompatActivity(R.layout.activity_playback) {
         super.onCreate(savedInstanceState)
 
         val parsed = (intent.getStringExtra(EXTRA_URI) ?: intent.dataString)
-            ?.let { Uri.parse(it) }
+            ?.toUri()
         if (parsed == null) {
             finish()
             return
