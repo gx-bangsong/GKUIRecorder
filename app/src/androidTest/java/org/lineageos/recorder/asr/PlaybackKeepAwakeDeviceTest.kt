@@ -7,7 +7,6 @@ package org.lineageos.recorder.asr
 
 import android.content.ContentValues
 import android.content.Intent
-import android.graphics.Bitmap
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
@@ -31,7 +30,6 @@ import org.lineageos.recorder.PlaybackActivity
 import org.lineageos.recorder.PlaybackSession
 import org.lineageos.recorder.R
 import org.lineageos.recorder.asr.transcription.TranscriptSegment
-import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
@@ -209,13 +207,7 @@ class PlaybackKeepAwakeDeviceTest {
         instrumentation.sendStatus(0, Bundle().apply { putString("GKUI_KEEP", row) })
     }
 
-    private fun saveScreenshot(name: String) {
-        instrumentation.waitForIdleSync()
-        val bitmap: Bitmap = instrumentation.uiAutomation.takeScreenshot()
-        File(context.filesDir, "$name.png").outputStream().use {
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
-        }
-    }
+    private fun saveScreenshot(name: String) = saveEvidenceScreenshot(instrumentation, context, name)
 
     private fun waitUntil(
         scenario: ActivityScenario<PlaybackActivity>,

@@ -35,7 +35,6 @@ import androidx.work.workDataOf
 
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.slider.Slider
-import java.io.File
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -799,15 +798,7 @@ class PlaybackLayoutDeviceTest {
     }
 
     /** Saves the current screen to the app's files, for emulator-evidence.sh. */
-    private fun saveScreenshot(name: String) {
-        instrumentation.waitForIdleSync()
-        Thread.sleep(SETTLE_MS)
-        val bitmap = instrumentation.uiAutomation.takeScreenshot()
-        assertNotNull("screenshot $name", bitmap)
-        File(context.filesDir, "$name.png").outputStream().use {
-            bitmap!!.compress(Bitmap.CompressFormat.PNG, 100, it)
-        }
-    }
+    private fun saveScreenshot(name: String) = saveEvidenceScreenshot(instrumentation, context, name)
 
     private fun waitUntil(
         scenario: ActivityScenario<PlaybackActivity>,
