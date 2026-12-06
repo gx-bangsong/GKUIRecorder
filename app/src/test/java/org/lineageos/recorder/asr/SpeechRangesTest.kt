@@ -111,4 +111,24 @@ class SpeechRangesTest {
         val segments = listOf(seg(10_000, 11_000))
         assertEquals(emptyList<SpeechRange>(), SpeechRanges.of(segments, 10_000L))
     }
+
+    // Very short intervals keep their normalised times. Any widening for the eye is drawn by the
+    // view (SpeechBandGeometry), never written back here.
+
+    @Test
+    fun veryShortIntervalAtTheStartKeepsItsTimes() {
+        assertEquals(listOf(SpeechRange(0L, 1L)), SpeechRanges.of(listOf(seg(0, 1)), 6_000L))
+    }
+
+    @Test
+    fun veryShortIntervalAtTheEndKeepsItsTimes() {
+        val ranges = SpeechRanges.of(listOf(seg(5_999, 6_000)), 6_000L)
+        assertEquals(listOf(SpeechRange(5_999L, 6_000L)), ranges)
+    }
+
+    @Test
+    fun veryShortIntervalInTheMiddleKeepsItsTimes() {
+        val ranges = SpeechRanges.of(listOf(seg(3_000, 3_001)), 6_000L)
+        assertEquals(listOf(SpeechRange(3_000L, 3_001L)), ranges)
+    }
 }

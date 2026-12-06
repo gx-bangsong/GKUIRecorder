@@ -57,6 +57,28 @@ class SpeechBandGeometryTest {
     }
 
     @Test
+    fun zeroLengthSpanAtTheLeftEdgeIsWidenedInsideTheTrack() {
+        assertEquals(0f to 4f, span(0f, 0f))
+    }
+
+    @Test
+    fun rightToLeftShortSpanNearTheTimelineStartIsDrawnAtTheRightEdge() {
+        // RTL maps time 0 to the right edge (x = 100). A span a hair inside that edge stays
+        // inside the track and is not pushed past it.
+        val (from, to) = span(99.95f, 100f)!!
+        assertEquals(96f, from, 0.01f)
+        assertEquals(100f, to, 0.01f)
+    }
+
+    @Test
+    fun rightToLeftShortSpanNearTheTimelineEndIsDrawnAtTheLeftEdge() {
+        // RTL maps the end of the recording to the left edge (x = 0)
+        val (from, to) = span(0f, 0.3f)!!
+        assertEquals(0f, from, 0.01f)
+        assertEquals(4f, to, 0.01f)
+    }
+
+    @Test
     fun spanEntirelyOffTheTrackIsNotDrawn() {
         assertNull(span(-50f, -40f))
         assertNull(span(140f, 150f))
