@@ -359,8 +359,9 @@ class PlaybackLayoutDeviceTest {
         var settled = false
         scenario.onActivity { activity ->
             val running = state == TranscriptState.RUNNING
-            settled = activity.findViewById<View>(R.id.cancelTranscriptButton).isVisible == running &&
-                activity.findViewById<View>(R.id.transcriptActionButton).isVisible == !running
+            val cancelShown = activity.findViewById<View>(R.id.cancelTranscriptButton).visibility == View.VISIBLE
+            val startShown = activity.findViewById<View>(R.id.transcriptActionButton).visibility == View.VISIBLE
+            settled = cancelShown == running && startShown == !running
         }
         return settled
     }
